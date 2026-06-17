@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yara Yan - 设计系统</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* 全局变量定义 */
+        :root {
+            /* 色彩系统 */
+            --color-bg-primary: #EDECE7;    /* 暖灰基底 #1 */
+            --color-bg-secondary: #D5CEC4;  /* 暖灰基底 #2 */
+            --color-bg-tertiary: #B5AA9E;   /* 暖灰基底 #3 */
+            --color-text-primary: #3C3A36;  /* 主文字色 */
+            --color-text-secondary: #7A7268; /* 次要文字色 */
+            --color-accent: #C4A882;        /* 点缀色 */
+            --color-accent-dark: #A88B72;   /* 强调色 */
+            --color-white: #FFFFFF;         /* 白色 */
+            --color-overlay: rgba(60, 58, 54, 0.6); /* 深色叠层 */
+
+            /* 字体系统 */
+            --font-serif: 'Noto Serif SC', 'Georgia', 'Songti SC', serif;
+            --font-sans: 'Inter', -apple-system, 'Helvetica Neue', 'PingFang SC', sans-serif;
+
+            /* 间距系统 */
+            --space-xs: 4px;
+            --space-sm: 8px;
+            --space-md: 16px;
+            --space-lg: 32px;
+            --space-xl: 64px;
+            --space-2xl: 96px;
+
+            /* 圆角系统 */
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --radius-full: 50%;
+
+            /* 阴影系统 */
+            --shadow-sm: 0 2px 4px rgba(60, 58, 54, 0.08);
+            --shadow-md: 0 4px 12px rgba(60, 58, 54, 0.1);
+            --shadow-lg: 0 8px 24px rgba(60, 58, 54, 0.12);
+
+            /* 动画时长 */
+            --transition-fast: 200ms;
+            --transition-base: 300ms;
+            --transition-slow: 400ms;
+
+            /* 缓动函数 */
+            --ease-base: ease;
+            --ease-in: ease-in;
+            --ease-out: ease-out;
+            --ease-in-out: ease-in-out;
+        }
+
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            font-size: 16px;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            color: var(--color-text-primary);
+            background-color: var(--color-bg-primary);
+            line-height: 1.7;
+        }
+
+        /* 布局容器 */
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 var(--space-md);
+        }
+
+        /* 导航栏样式 */
+        .navbar {
+            position: sticky;
+            top: 0;
+            background-color: var(--color-bg-secondary);
+            z-index: 100;
+            box-shadow: var(--shadow-sm);
+            padding: var(--space-md) 0;
+        }
+
+        .navbar-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navbar__logo {
+            font-family: var(--font-serif);
+            font-size: 1.5rem;
+            font-weight: 300;
+            color: var(--color-text-primary);
+            text-decoration: none;
+        }
+
+        .navbar__links {
+            display: flex;
+            gap: var(--space-lg);
+        }
+
+        .navbar__link {
+            color: var(--color-text-secondary);
+            text-decoration: none;
+            font-weight: 400;
+            position: relative;
+            transition: color var(--transition-fast) var(--ease-base);
+        }
+
+        .navbar__link:hover {
+            color: var(--color-accent);
+        }
+
+        .navbar__link--active {
+            color: var(--color-accent);
+        }
+
+        .navbar__link--active::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: var(--color-accent);
+        }
+
+        /* 页面标题样式 */
+        .page-title {
+            font-family: var(--font-serif);
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: var(--space-lg);
+            color: var(--color-text-primary);
+        }
+
+        .page-subtitle {
+            font-size: 1.125rem;
+            color: var(--color-text-secondary);
+            margin-bottom: var(--space-xl);
+            max-width: 800px;
+        }
+
+        /* 区块标题样式 */
+        .section-title {
+            font-family: var(--font-serif);
+            font-size: 1.75rem;
+            font-weight: 400;
+            margin-bottom: var(--space-md);
+            color: var(--color-text-primary);
+            position: relative;
+            padding-bottom: var(--space-sm);
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 2px;
+            background-color: var(--color-accent);
+        }
+
+        /* 色彩展示 */
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: var(--space-md);
+            margin-bottom: var(--space-xl);
+        }
+
+        .color-item {
+            border-radius: var(--radius-md);
+            padding: var(--space-md);
+            box-shadow: var(--shadow-sm);
+            transition: transform var(--transition-base) var(--ease-base), box-shadow var(--transition-base) var(--ease-base);
+        }
+
+        .color-item:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .color-preview {
+            height: 100px;
+            border-radius: var(--radius-sm);
+            margin-bottom: var(--space-sm);
+        }
+
+        .color-name {
+            font-weight: 600;
+            margin-bottom: var(--space-xs);
+        }
+
+        .color-value {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+
+        .color-desc {
+            font-size: 0.8125rem;
+            color: var(--color-text-secondary);
+            margin-top: var(--space-xs);
+        }
+
+        /* 字体展示 */
+        .typography-grid {
+            display: grid;
+            gap: var(--space-xl);
+            margin-bottom: var(--space-xl);
+        }
+
+        .typography-item {
+            padding: var(--space-md);
+            background-color: var(--color-white);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .typography-item h1 {
+            font-family: var(--font-serif);
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: var(--space-md);
+            color: var(--color-text-primary);
+        }
+
+        .typography-item h2 {
+            font-family: var(--font-serif);
+            font-size: 1.75rem;
+            font-weight: 400;
+            margin-bottom: var(--space-md);
+            color: var var(--color-text-primary);
+        }
+
+        .typography-item h3 {
+            font-family: var(--font-sans);
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin-bottom: var(--space-sm);
+            color: var(--color-text-primary);
+        }
+
+        .typography-item p {
+            font-family: var(--font-sans);
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--color-text-primary);
+        }
+
+        .typography-item .small {
+            font-family: var(--font-sans);
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+
+        .typography-item .tag {
+            display: inline-block;
+            font-family: var(--font-sans);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            padding: var(--space-xs) var(--space-sm);
+            background-color: var(--color-bg-secondary);
+            border-radius: var(--radius-sm);
+            margin-right: var(--space-xs);
+            margin-bottom: var(--space-xs);
+        }
+
+        /* 组件展示 */
+        .component-grid {
+            display: grid;
+            gap: var(--space-xl);
+            margin-bottom: var(--space-xl);
+        }
+
+        .component-section {
+            padding: var(--space-lg);
+            background-color: var(--color-white);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .component-title {
+            font-family: var(--font-serif);
+            font-size: 1.5rem;
+            font-weight: 400;
+            margin-bottom: var(--space-md);
+            color: var(--color-text-primary);
+        }
+
+        /* 按钮样式 */
+        .button-group {
+            display: flex;
+            gap: var(--space-md);
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: var(--space-sm) var(--space-md);
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-sans);
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition-fast) var(--ease-base);
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn--primary {
+            background-color: var(--color-accent);
+            color: var(--color-white);
+        }
+
+        .btn--primary:hover {
+            background-color: var(--color-accent-dark);
+        }
+
+        .btn--secondary {
+            background-color: transparent;
+            color: var(--color-text-primary);
+            border: 1px solid var(--color-bg-tertiary);
+        }
+
+        .btn--secondary:hover {
+            background-color: var(--color-bg-secondary);
+        }
+
+        /* 卡片样式 */
+        .card-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: var(--space-md);
+        }
+
+        .card {
+            background-color: var(--color-white);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            transition: transform var(--transition-base) var(--ease-base), box-shadow var(--transition-base) var(--ease-base);
+        }
+
+        .card:hover {
+            transform: scale(1.03);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .card__image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .card__content {
+            padding: var(--space-md);
+        }
+
+        .card__title {
+            font-family: var(--font-sans);
+            font-size: 1.125rem;
+            font-weight: 500;
+            margin-bottom: var(--space-sm);
+            color: var(--color-text-primary);
+        }
+
+        .card__text {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+            margin-bottom: var(--space-md);
+        }
+
+        .card__tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs);
+        }
+
+        .card__tag {
+            font-family: var(--font-sans);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            padding: var(--space-xs) var(--space-sm);
+            background-color: var(--color-bg-secondary);
+            border-radius: var(--radius-sm);
+            color: var(--color-text-secondary);
+        }
+
+        /* 标签样式 */
+        .tag-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-sm);
+        }
+
+        .tag {
+            padding: var(--space-xs) var(--space-sm);
+            border-radius: var(--radius-sm);
+            font-family: var(--font-sans);
+            font-size: 0.8125rem;
+            font-weight: 500;
+        }
+
+        .tag--primary {
+            background-color: var(--color-accent);
+            color: var(--color-white);
+        }
+
+        .tag--secondary {
+            background-color: var(--color-bg-secondary);
+            color: var(--color-text-secondary);
+        }
+
+        /* 模态框样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--color-overlay);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity var(--transition-base) var(--ease-out), visibility var(--transition-base) var(--ease-out);
+            z-index: 1000;
+        }
+
+        .modal-overlay--active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background-color: var(--color-white);
+            border-radius: var(--radius-lg);
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            transform: scale(0.96);
+            transition: transform var(--transition-base) var(--ease-out);
+        }
+
+        .modal--active {
+            transform: scale(1);
+        }
+
+        .modal__header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--space-lg);
+            border-bottom: 1px solid var(--color-bg-secondary);
+        }
+
+        .modal__title {
+            font-family: var(--font-serif);
+            font-size: 1.5rem;
+            font-weight: 400;
+            color: var(--color-text-primary);
+        }
+
+        .modal__close {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background-color: transparent;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: var(--radius-sm);
+            transition: background-color var(--transition-fast) var(--ease-base);
+        }
+
+        .modal__close:hover {
+            background-color: var(--color-bg-secondary);
+        }
+
+        .modal__close-icon {
+            width: 16px;
+            height: 16px;
+            fill: var(--color-text-secondary);
+        }
+
+        .modal__body {
+            padding: var(--space-lg);
+        }
+
+        .modal__image {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+            border-radius: var(--radius-md);
+            margin-bottom: var(--space-md);
+        }
+
+        .modal__description {
+            font-size: 1rem;
+            color: var(--color-text-primary);
+            margin-bottom: var(--space-md);
+            line-height: 1.7;
+        }
+
+        .modal__tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-xs);
+            margin-bottom: var(--space-md);
+        }
+
+        .modal__meta {
+            display: flex;
+            gap: var(--space-lg);
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 767px) {
+            .navbar__links {
+                display: none;
+            }
+
+            .page-title {
+                font-size: 2rem;
+            }
+
+            .section-title {
+                font-size: 1.5rem;
+            }
+
+            .container {
+                padding: 0 var(--space-sm);
+            }
+        }
+
+        @media (min-width: 768px) and (max-width: 1199px) {
+            .container {
+                padding: 0 var(--space-md);
+            }
+        }
+
+        /* 页脚样式 */
+        .footer {
+            background-color: var(--color-bg-secondary);
+            padding: var(--space-xl) 0;
+            margin-top: var(--space-2xl);
+            text-align: center;
+        }
+
+        .footer__content {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: var(--space-xl);
+            margin-bottom: var(--space-md);
+        }
+
+        .footer__social-icon {
+            width: 24px;
+            height: 24px;
+            fill: var(--color-text-secondary);
+            transition: fill var(--transition-fast) var(--ease-base);
+        }
+
+        .footer__social-icon:hover {
+            fill: var(--color-accent);
+        }
+
+        .footer__copyright {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+
+        /* 动画效果 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+
+        /* 间距展示 */
+        .spacing-showcase {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: var(--space-md);
+        }
+
+        .spacing-item {
+            background-color: var(--color-bg-secondary);
+            border-radius: var(--radius-md);
+            padding: var(--space-md);
+            text-align: center;
+        }
+
+        .spacing-visual {
+            height: 40px;
+            background-color: var(--color-accent);
+            margin-bottom: var(--space-xs);
+            border-radius: var(--radius-sm);
+        }
+
+        .spacing-label {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar">
+        <div class="container navbar-content">
+            <a href="#" class="navbar__logo">Yara Yan 设计系统</a>
+            <div class="navbar__links">
+                <a href="#colors" class="navbar__link">色彩系统</a>
+                <a href="#typography" class="navbar__link">字体排印</a>
+                <a href="#components" class="navbar__link">组件库</a>
+                <a href="#spacing" class="navbar__link">间距系统</a>
+                <a href="#patterns" class="navbar__link">交互模式</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主要内容区 -->
+    <main class="container">
+        <!-- 页面标题 -->
+        <header class="page-header fade-in-up">
+            <h1 class="page-title">设计系统</h1>
+            <p class="page-subtitle">Yara Yan 个人作品集网站的设计规范与组件库，确保视觉一致性和品牌调性</p>
+        </header>
+
+        <!-- 色彩系统 -->
+        <section id="colors" class="section fade-in-up">
+            <h2 class="section-title">色彩系统</h2>
+            <div class="color-grid">
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-bg-primary);"></div>
+                    <h3 class="color-name">暖灰基底 #1</h3>
+                    <p class="color-value">#EDECE7</p>
+                    <p class="color-desc">页面背景色，大面积使用，营造温暖基底</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-bg-secondary);"></div>
+                    <h3 class="color-name">暖灰基底 #2</h3>
+                    <p class="color-value">#D5CEC4</p>
+                    <p class="color-desc">卡片背景、区块分隔、导航栏背景</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-bg-tertiary);"></div>
+                    <h3 class="color-name">暖灰基底 #3</h3>
+                    <p class="color-value">#B5AA9E</p>
+                    <p class="color-desc">次要文字、标签、边框</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-text-primary);"></div>
+                    <h3 class="color-name">主文字色</h3>
+                    <p class="color-value">#3C3A36</p>
+                    <p class="color-desc">正文、标题，确保与背景对比度 ≥ 4.5:1</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-text-secondary);"></div>
+                    <h3 class="color-name">次要文字色</h3>
+                    <p class="color-value">#7A7268</p>
+                    <p class="color-desc">辅助信息、日期、标签文字</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-accent);"></div>
+                    <h3 class="color-name">点缀色</h3>
+                    <p class="color-value">#C4A882</p>
+                    <p class="color-desc">低饱和度陶土色，用于导航高亮、链接Hover、按钮</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-accent-dark);"></div>
+                    <h3 class="color-name">强调色</h3>
+                    <p class="color-value">#A88B72</p>
+                    <p class="color-desc">更深的陶土色，用于极少量强调元素</p>
+                </div>
+                <div class="color-item">
+                    <div class="color-preview" style="background-color: var(--color-white);"></div>
+                    <h3 class="color-name">白色</h3>
+                    <p class="color-value">#FFFFFF</p>
+                    <p class="color-desc">卡片内衬、Modal内容背景</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 字体排印 -->
+        <section id="typography" class="section fade-in-up">
+            <h2 class="section-title">字体排印</h2>
+            <div class="typography-grid">
+                <div class="typography-item">
+                    <h1>H1 页面主标题（2.5rem/40px）</h1>
+                    <h2>H2 区块标题（1.75rem/28px）</h2>
+                    <h3>H3 卡片标题/小节标题（1.125rem/18px）</h3>
+                    <p>Body 正文（1rem/16px）- 这是正文内容示例，展示常规文本的样式和阅读体验。思源宋体与Inter的组合使用，确保了中文和英文的最佳阅读效果。</p>
+                    <p class="small">Small 辅助文字（0.875rem/14px）- 用于标签、日期、辅助信息等次要内容。</p>
+                    <div class="tag-group">
+                        <span class="tag tag--primary">交互设计</span>
+                        <span class="tag tag--secondary">品牌视觉</span>
+                        <span class="tag tag--primary">动态设计</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 组件库 -->
+        <section id="components" class="section fade-in-up">
+            <h2 class="section-title">组件库</h2>
+            <div class="component-grid">
+                <!-- 按钮组件 -->
+                <div class="component-section">
+                    <h3 class="component-title">按钮</h3>
+                    <div class="button-group">
+                        <button class="btn btn--primary">主要按钮</button>
+                        <button class="btn btn--secondary">次要按钮</button>
+                    </div>
+                </div>
+
+                <!-- 卡片组件 -->
+                <div class="component-section">
+                    <h3 class="component-title">作品卡片</h3>
+                    <div class="card-group">
+                        <div class="card">
+                            <img src="https://picsum.photos/seed/work1/400/300.jpg" alt="作品预览" class="card__image">
+                            <div class="card__content">
+                                <h4 class="card__title">交互设计作品</h4>
+                                <p class="card__text">这是一段作品描述文字，简要介绍创作背景、设计思路和项目过程。</p>
+                                <div class="card__tags">
+                                    <span class="card__tag">交互设计</span>
+                                    <span class="card__tag">用户体验</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <img src="https://picsum.photos/seed/work2/400/300.jpg" alt="作品预览" class="card__image">
+                            <div class="card__content">
+                                <h4 class="card__title">品牌视觉作品</h4>
+                                <p class="card__text">这是一段作品描述文字，简要介绍创作背景、设计思路和项目过程。</p>
+                                <div class="card__tags">
+                                    <span class="card__tag">品牌视觉</span>
+                                    <span class="card__tag">平面设计</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 标签组件 -->
+                <div class="component-section">
+                    <h3 class="component-title">标签</h3>
+                    <div class="tag-group">
+                        <span class="tag tag--primary">交互设计</span>
+                        <span class="tag tag--secondary">品牌视觉</span>
+                        <span class="tag tag--primary">动态设计</span>
+                        <span class="tag tag--secondary">游戏设计</span>
+                        <span class="tag tag--primary">UI/UX</span>
+                    </div>
+                </div>
+
+                <!-- 模态框组件 -->
+                <div class="component-section">
+                    <h3 class="component-title">作品详情弹窗</h3>
+                    <button class="btn btn--primary" onclick="openModal()">打开作品详情</button>
+
+                    <!-- 模态框 -->
+                    <div id="workModal" class="modal-overlay">
+                        <div class="modal">
+                            <div class="modal__header">
+                                <h3 class="modal__title">交互设计作品详情</h3>
+                                <button class="modal__close" onclick="closeModal()">
+                                    <svg class="modal__close-icon" viewBox="0 0 24 24">
+                                        <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div class="modal__body">
+                                <img src="https://picsum.photos/seed/modal/800/400.jpg" alt="作品大图" class="modal__image">
+                                <h4 class="modal__title">交互设计作品详情</h4>
+                                <p class="modal__description">这是一段详细的作品描述，介绍创作背景、设计思路、项目过程和最终成果。文字内容丰富，能够帮助访客深入了解作品的设计理念和实现方法。</p>
+                                <div class="modal__tags">
+                                    <span class="tag tag--primary">交互设计</span>
+                                    <span class="tag tag--secondary">用户体验</span>
+                                    <span class="tag tag--primary">原型设计</span>
+                                </div>
+                                <div class="modal__meta">
+                                    <span>🔧 工具/技术：Figma, Principle, AE</span>
+                                    <span>📅 年份：2025</span>
+                                    <span>🏆 获奖：国家级一等奖（2025）</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 间距系统 -->
+        <section id="spacing" class="section fade-in-up">
+            <h2 class="section-title">间距系统</h2>
+            <div class="spacing-showcase">
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-xs);"></div>
+                    <p class="spacing-label">4px - 极小间距</p>
+                </div>
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-sm);"></div>
+                    <p class="spacing-label">8px - 紧凑间距</p>
+                </div>
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-md);"></div>
+                    <p class="spacing-label">16px - 标准间距</p>
+                </div>
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-lg);"></div>
+                    <p class="spacing-label">32px - 区块间距</p>
+                </div>
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-xl);"></div>
+                    <p class="spacing-label">64px - 大区块间距</p>
+                </div>
+                <div class="spacing-item">
+                    <div class="spacing-visual" style="height: var(--space-2xl);"></div>
+                    <p class="spacing-label">96px - 页面留白</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 交互模式 -->
+        <section id="patterns" class="section fade-in-up">
+            <h2 class="section-title">交互模式</h2>
+            <div class="component-grid">
+                <div class="component-section">
+                    <h3 class="component-title">页面切换动效</h3>
+                    <p>页面切换采用淡入淡出效果，配合内容轻微上滑，营造流畅的浏览体验。</p>
+                    <div class="button-group">
+                        <button class="btn btn--primary" onclick="simulatePageTransition()">模拟页面切换</button>
+                    </div>
+                </div>
+
+                <div class="component-section">
+                    <h3 class="component-title">卡片悬停效果</h3>
+                    <p>作品卡片悬停时会轻微放大并加深阴影，提供视觉反馈。</p>
+                    <div class="card-group">
+                        <div class="card">
+                            <img src="https://picsum.photos/seed/hover1/400/300.jpg" alt="悬停效果示例" class="card__image">
+                            <div class="card__content">
+                                <h4 class="card__title">悬停效果示例</h4>
+                                <p class="card__text">将鼠标悬停在此卡片上查看动效。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer__content">
+                <a href="#" class="footer__social-icon">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.32 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.79M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                    </svg>
+                </a>
+                <a href="#" class="footer__social-icon">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zM5.838 12a6.162 6.162 0 1 1 12.324 0 6.162 6.162 0 0 1-12.324 0zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm4.965-10.405a1.44 1.44 0 1 1 2.881.001 1.44 1.44 0 0 1-2.881-.001z"/>
+                    </svg>
+                </a>
+                <a href="#" class="footer__social-icon">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                    </svg>
+                </a>
+                <a href="mailto:contact@yarayan.com" class="footer__social-icon">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                    </svg>
+                </a>
+            </div>
+            <p class="footer__copyright">© 2026 Yara Yan. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        // 模态框控制
+        function openModal() {
+            document.getElementById('workModal').classList.add('modal-overlay--active');
+            document.querySelector('.modal').classList.add('modal--active');
+        }
+
+        function closeModal() {
+            document.getElementById('workModal').classList.remove('modal-overlay--active');
+            document.querySelector('.modal').classList.remove('modal--active');
+        }
+
+        // 点击模态框背景关闭
+        document.getElementById('workModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // 模拟页面切换效果
+        function simulatePageTransition() {
+            const mainContent = document.querySelector('main');
+            mainContent.style.opacity = '0';
+            mainContent.style.transform = 'translateY(12px)';
+
+            setTimeout(() => {
+                mainContent.style.opacity = '1';
+                mainContent.style.transform = 'translateY(0)';
+            }, 300);
+        }
+
+        // 页面加载时添加动画效果
+        document.addEventListener('DOMContentLoaded', function() {
+            // 为所有section添加淡入动画
+            const sections = document.querySelectorAll('.section');
+            sections.forEach((section, index) => {
+                section.style.opacity = '0';
+                section.style.transform = 'translateY(20px)';
+                section.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
+
+                // 延迟每个section的动画，创建依次出现的效果
+                setTimeout(() => {
+                    section.style.opacity = '1';
+                    section.style.transform = 'translateY(0)';
+                }, 100 * index);
+            });
+        });
+
+        // 平滑滚动到锚点
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
